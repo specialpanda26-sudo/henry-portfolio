@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Henry — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Martian+Mono:wght@300;400;700&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #020509;
+      --surface: #070d1a;
+      --surface2: #0b1225;
+      --border: rgba(0,212,255,0.12);
+      --border2: rgba(0,212,255,0.22);
+      --accent: #00d4ff;
+      --accent2: #ff4d6d;
+      --accent3: #7c3aed;
+      --success: #00ffaa;
+      --warning: #ffaa00;
+      --text: #e2e8f8;
+      --muted: #6b7fa3;
+      --sidebar-w: 240px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      cursor: none;
+      display: flex;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.03; pointer-events: none; z-index: 9990;
+    }
+
+    /* Cursor */
+    .cursor {
+      position: fixed; width: 8px; height: 8px;
+      background: var(--accent); border-radius: 50%;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%);
+      mix-blend-mode: screen;
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .cursor-ring {
+      position: fixed; width: 34px; height: 34px;
+      border: 1px solid rgba(0,212,255,.5); border-radius: 50%;
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%,-50%);
+      transition: width .2s, height .2s;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-height: 100vh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: fixed; left: 0; top: 0; bottom: 0;
+      z-index: 100;
+      backdrop-filter: blur(20px);
+      overflow: hidden;
+    }
+
+    .sidebar::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0,212,255,0.06) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255,77,109,0.04) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    .sidebar::after {
+      content: '';
+      position: absolute; top: 0; right: 0; bottom: 0;
+      width: 1px;
+      background: linear-gradient(180deg, transparent, rgba(0,212,255,0.4) 30%, rgba(0,212,255,0.4) 70%, transparent);
+    }
+
+    .sb-logo {
+      padding: 1.8rem 1.5rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+    .sb-logo-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.3rem; font-weight: 800;
+      letter-spacing: -.05em;
+    }
+    .sb-logo-text span { color: var(--accent); }
+    .sb-logo-sub {
+      font-family: 'Martian Mono', monospace;
+      font-size: .52rem; color: var(--muted);
+      letter-spacing: .18em; text-transform: uppercase;
+      margin-top: .3rem;
+    }
+
+    .sb-nav {
+      flex: 1; padding: 1.2rem 0;
+      overflow-y: auto; position: relative; z-index: 1;
+    }
+
+    .sb-section-label {
+      font-family: 'Martian Mono', monospace;
+      font-size: .48rem; color: rgba(107,127,163,0.5);
+      letter-spacing: .22em; text-transform: uppercase;
+      padding: .8rem 1.5rem .4rem;
+    }
+
+    .sb-item {
+      display: flex; align-items: center; gap: .75rem;
+      padding: .75rem 1.5rem;
+      cursor: pointer; position: relative;
+      transition: background .2s, color .2s;
+      color: var(--muted);
+      font-family: 'Outfit', sans-serif;
+      font-size: .82rem; font-weight: 400;
+      border: none; background: none; width: 100%;
+      text-align: left;
+    }
+
+    .sb-item::before {
+      content: '';
+      position: absolute; left: 0; top: 20%; bottom: 20%;
+      width: 2px; background: var(--accent);
+      transform: scaleY(0);
+      transition: transform .25s cubic-bezier(.16,1,.3,1);
+    }
+
+    .sb-item:hover {
+      background: rgba(0,212,255,0.05);
+      color: var(--text);
+    }
+
+    .sb-item.active {
+      background: rgba(0,212,255,0.08);
+      color: var(--accent);
+    }
+    .sb-item.active::before { transform: scaleY(1); }
+
+    .sb-item-icon {
+      width: 20px; text-align: center; font-size: .9rem; flex-shrink: 0;
+    }
+
+    .sb-badge {
+      margin-left: auto;
+      background: rgba(255,77,109,0.2);
+      color: var(--accent2);
+      border: 1px solid rgba(255,77,109,0.3);
+      font-family: 'Martian Mono', monospace;
+      font-size: .48rem; letter-spacing: .05em;
+      padding: .1rem .4rem;
+    }
+
+    .sb-bottom {
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+
+    .sb-user {
+      display: flex; align-items: center; gap: .75rem;
+      margin-bottom: .8rem;
+    }
+    .sb-avatar {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent3));
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 700; color: white;
+      flex-shrink: 0;
+    }
+    .sb-user-name {
+      font-family: 'Syne', sans-serif;
+      font-size: .8rem; font-weight: 700;
+    }
+    .sb-user-role {
+      font-family: 'Martian Mono', monospace;
+      font-size: .5rem; color: var(--muted);
+      letter-spacing: .08em;
+    }
+
+    .sb-logout {
+      display: flex; align-items: center; gap: .6rem;
+      width: 100%; padding: .6rem .8rem;
+      background: rgba(255,77,109,0.08);
+      border: 1px solid rgba(255,77,109,0.2);
+      cursor: pointer; color: var(--accent2);
+      font-family: 'Martian Mono', monospace;
+      font-size: .6rem; letter-spacing: .1em;
+      text-transform: uppercase;
+      transition: background .2s, box-shadow .2s;
+    }
+    .sb-logout:hover {
+      background: rgba(255,77,109,0.15);
+      box-shadow: 0 0 16px rgba(255,77,109,0.2);
+    }
+
+    /* ── MAIN CONTENT ── */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+
+    /* Top bar */
+    .topbar {
+      height: 60px;
+      background: rgba(7,13,26,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 50;
+    }
+
+    .topbar-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem; font-weight: 700;
+    }
+
+    .topbar-right {
+      display: flex; align-items: center; gap: 1.2rem;
+    }
+
+    .topbar-time {
+      font-family: 'Martian Mono', monospace;
+      font-size: .62rem; color: var(--accent);
+      letter-spacing: .08em;
+    }
+
+    .topbar-status {
+      display: flex; align-items: center; gap: .4rem;
+      font-family: 'Martian Mono', monospace;
+      font-size: .55rem; color: var(--success);
+      letter-spacing: .1em;
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--success);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0,255,170,0.4); }
+      50% { box-shadow: 0 0 0 5px rgba(0,255,170,0); }
+    }
+
+    /* ── SECTIONS ── */
+    .section {
+      display: none; padding: 2rem; flex: 1;
+      animation: fadeUp .4s cubic-bezier(.16,1,.3,1) both;
+    }
+    .section.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Section header */
+    .sec-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      margin-bottom: 2rem;
+      padding-bottom: 1.2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sec-label {
+      font-family: 'Martian Mono', monospace;
+      font-size: .58rem; color: var(--accent);
+      letter-spacing: .2em; text-transform: uppercase;
+      margin-bottom: .4rem;
+    }
+    .sec-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.6rem; font-weight: 800;
+      letter-spacing: -.04em;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: .65rem 1.3rem;
+      border: none; cursor: pointer;
+      font-family: 'Martian Mono', monospace;
+      font-size: .62rem; letter-spacing: .1em;
+      text-transform: uppercase;
+      transition: box-shadow .2s, transform .15s;
+      display: inline-flex; align-items: center; gap: .5rem;
+    }
+    .btn:active { transform: scale(.97); }
+
+    .btn-primary {
+      background: var(--accent); color: var(--bg);
+    }
+    .btn-primary:hover { box-shadow: 0 0 20px rgba(0,212,255,0.4); }
+
+    .btn-danger {
+      background: rgba(255,77,109,0.1);
+      border: 1px solid rgba(255,77,109,0.3);
+      color: var(--accent2);
+    }
+    .btn-danger:hover { background: rgba(255,77,109,0.2); }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--muted);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    .btn-sm { padding: .45rem .9rem; font-size: .58rem; }
+
+    /* Cards / Grids */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1.2rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      position: relative; overflow: hidden;
+      transition: border-color .3s, transform .3s;
+    }
+    .stat-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+    .stat-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0; transition: opacity .3s;
+    }
+    .stat-card:hover::before { opacity: 1; }
+
+    .stat-icon { font-size: 1.4rem; margin-bottom: .8rem; display: block; }
+    .stat-num {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem; font-weight: 800;
+      color: var(--accent); letter-spacing: -.05em; line-height: 1;
+    }
+    .stat-label {
+      font-family: 'Martian Mono', monospace;
+      font-size: .55rem; color: var(--muted);
+      letter-spacing: .12em; text-transform: uppercase;
+      margin-top: .3rem;
+    }
+    .stat-delta {
+      font-family: 'Martian Mono', monospace;
+      font-size: .55rem; margin-top: .6rem;
+      color: var(--success);
+    }
+
+    /* Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: auto;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      font-family: 'Martian Mono', monospace;
+      font-size: .58rem; letter-spacing: .14em;
+      text-transform: uppercase; color: var(--muted);
+      padding: .9rem 1.2rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left; background: var(--surface2);
+      white-space: nowrap;
+    }
+    td {
+      padding: .85rem 1.2rem;
+      border-bottom: 1px solid rgba(0,212,255,0.06);
+      font-size: .83rem;
+      vertical-align: middle;
+    }
+    tr:hover td { background: rgba(0,212,255,0.03); }
+    tr:last-child td { border-bottom: none; }
+
+    /* Input / Form elements */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-group { display: flex; flex-direction: column; gap: .5rem; }
+    .form-group.full { grid-column: 1/-1; }
+
+    .form-label {
+      font-family: 'Martian Mono', monospace;
+      font-size: .56rem; letter-spacing: .16em;
+      text-transform: uppercase; color: var(--muted);
+    }
+
+    .form-input, .form-select, .form-textarea {
+      background: rgba(0,212,255,0.03);
+      border: 1px solid var(--border);
+      padding: .75rem 1rem;
+      color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: .85rem;
+      outline: none;
+      transition: border-color .3s, box-shadow .3s;
+      width: 100%;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: rgba(0,212,255,0.4);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.07);
+    }
+    .form-select { cursor: pointer; }
+    option { background: var(--surface2); }
+    .form-textarea { resize: vertical; min-height: 90px; font-family: 'Outfit', sans-serif; }
+
+    /* Card container */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem; font-weight: 700;
+      margin-bottom: 1.2rem;
+      padding-bottom: .8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Badge */
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: .2rem .6rem;
+      font-family: 'Martian Mono', monospace;
+      font-size: .52rem; letter-spacing: .08em;
+    }
+    .badge-cyan { background: rgba(0,212,255,0.12); color: var(--accent); border: 1px solid rgba(0,212,255,0.25); }
+    .badge-red  { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+    .badge-green { background: rgba(0,255,170,0.1); color: var(--success); border: 1px solid rgba(0,255,170,0.25); }
+    .badge-yellow { background: rgba(255,170,0,0.1); color: var(--warning); border: 1px solid rgba(255,170,0,0.25); }
+
+    /* Toggle */
+    .toggle-wrap { display: flex; align-items: center; gap: .7rem; }
+    .toggle {
+      width: 36px; height: 20px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid var(--border);
+      border-radius: 10px; position: relative;
+      cursor: pointer; transition: background .3s;
+    }
+    .toggle.on { background: rgba(0,212,255,0.4); border-color: var(--accent); }
+    .toggle::after {
+      content: '';
+      position: absolute; top: 2px; left: 2px;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--muted);
+      transition: transform .3s, background .3s;
+    }
+    .toggle.on::after { transform: translateX(16px); background: var(--accent); }
+    .toggle-label { font-size: .8rem; color: var(--muted); }
+
+    /* Search bar */
+    .search-wrap {
+      position: relative; display: inline-flex; align-items: center;
+    }
+    .search-icon { position: absolute; left: .8rem; color: var(--muted); font-size: .8rem; }
+    .search-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: .6rem 1rem .6rem 2.2rem;
+      color: var(--text);
+      font-family: 'Martian Mono', monospace; font-size: .65rem;
+      letter-spacing: .04em; outline: none; min-width: 220px;
+      transition: border-color .3s;
+    }
+    .search-input:focus { border-color: var(--border2); }
+
+    /* Skill bar */
+    .skill-bar-wrap {
+      height: 4px; background: rgba(255,255,255,0.08);
+      width: 100%; position: relative; overflow: hidden;
+    }
+    .skill-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), rgba(0,212,255,0.4));
+      transition: width .8s cubic-bezier(.16,1,.3,1);
+      position: relative;
+    }
+    .skill-bar::after {
+      content: '';
+      position: absolute; right: 0; top: -2px;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* Progress ring */
+    .ring-wrap {
+      display: flex; align-items: center; justify-content: center;
+      position: relative; width: 60px; height: 60px;
+    }
+    .ring-label {
+      position: absolute;
+      font-family: 'Syne', sans-serif;
+      font-size: .7rem; font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* Drag drop upload */
+    .dropzone {
+      border: 2px dashed rgba(0,212,255,0.25);
+      background: rgba(0,212,255,0.02);
+      padding: 2.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .3s, background .3s;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: rgba(0,212,255,0.05); }
+    .dropzone-icon { font-size: 2rem; margin-bottom: .8rem; opacity: .6; }
+    .dropzone-text { font-size: .85rem; color: var(--muted); }
+    .dropzone-text strong { color: var(--accent); }
+
+    /* Message card */
+    .msg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.2rem 1.5rem;
+      margin-bottom: .8rem;
+      display: flex; align-items: flex-start; gap: 1rem;
+      transition: border-color .2s;
+      position: relative;
+    }
+    .msg-card:hover { border-color: var(--border2); }
+    .msg-card.unread { border-left: 2px solid var(--accent); }
+    .msg-card.unread::before {
+      content: '';
+      position: absolute; top: .8rem; right: .8rem;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .msg-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(135deg, rgba(0,212,255,0.3), rgba(124,58,237,0.3));
+      display: flex; align-items: center; justify-content: center;
+      font-size: .85rem; font-weight: 700; flex-shrink: 0;
+    }
+    .msg-sender { font-size: .85rem; font-weight: 600; }
+    .msg-time { font-family: 'Martian Mono', monospace; font-size: .52rem; color: var(--muted); margin-top: .1rem; }
+    .msg-preview { font-size: .82rem; color: var(--muted); margin-top: .3rem; }
+
+    /* Toast notification */
+    .toast-container {
+      position: fixed; bottom: 2rem; right: 2rem; z-index: 9995;
+      display: flex; flex-direction: column; gap: .6rem;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      padding: .8rem 1.2rem;
+      font-family: 'Martian Mono', monospace;
+      font-size: .62rem; letter-spacing: .06em;
+      max-width: 280px;
+      animation: toastIn .3s cubic-bezier(.16,1,.3,1) both;
+      backdrop-filter: blur(20px);
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .toast.success { border-left-color: var(--success); color: var(--success); }
+    .toast.error   { border-left-color: var(--accent2); color: var(--accent2); }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      background: rgba(2,5,9,0.85); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center;
+      padding: 1.5rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      padding: 2rem; max-width: 520px; width: 100%;
+      position: relative;
+      animation: emerge .4s cubic-bezier(.16,1,.3,1) both;
+    }
+    @keyframes emerge {
+      from { opacity: 0; transform: scale(.94) translateY(20px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 1rem;
+      transition: color .2s;
+    }
+    .modal-close:hover { color: var(--accent2); }
+    .modal-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem; font-weight: 700;
+      margin-bottom: 1.5rem;
+    }
+    .modal-actions {
+      display: flex; gap: .8rem; margin-top: 1.5rem;
+      justify-content: flex-end;
+    }
+
+    /* Quick actions */
+    .quick-actions {
+      display: flex; flex-wrap: wrap; gap: .8rem;
+      margin-bottom: 2rem;
+    }
+    .quick-btn {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .8rem 1.2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer; color: var(--text);
+      font-family: 'Outfit', sans-serif; font-size: .82rem;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .quick-btn:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 16px rgba(0,212,255,0.1);
+    }
+    .quick-btn span { font-size: 1rem; }
+
+    /* File preview */
+    .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; }
+    .file-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1rem; text-align: center;
+      cursor: pointer; transition: border-color .2s, transform .2s;
+      position: relative;
+    }
+    .file-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+    .file-icon { font-size: 2rem; margin-bottom: .6rem; display: block; }
+    .file-name { font-size: .72rem; color: var(--muted); word-break: break-all; }
+    .file-size { font-family: 'Martian Mono', monospace; font-size: .5rem; color: rgba(107,127,163,0.6); margin-top: .3rem; }
+    .file-card .file-actions {
+      position: absolute; top: .5rem; right: .5rem;
+      display: none; gap: .2rem;
+    }
+    .file-card:hover .file-actions { display: flex; }
+
+    /* Activity feed */
+    .activity-feed { display: flex; flex-direction: column; gap: 0; }
+    .activity-item {
+      display: flex; gap: 1rem; align-items: flex-start;
+      padding: .9rem 0;
+      border-bottom: 1px solid rgba(0,212,255,0.06);
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      margin-top: 5px; flex-shrink: 0;
+    }
+    .activity-text { font-size: .82rem; }
+    .activity-time { font-family: 'Martian Mono', monospace; font-size: .52rem; color: var(--muted); margin-top: .2rem; }
+
+    /* Settings section */
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .setting-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem;
+      background: rgba(0,212,255,0.02);
+      border: 1px solid var(--border);
+    }
+    .setting-info { flex: 1; margin-right: 1rem; }
+    .setting-name { font-size: .85rem; font-weight: 500; }
+    .setting-desc { font-size: .75rem; color: var(--muted); margin-top: .2rem; }
+
+    /* Color picker */
+    .color-options { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .color-swatch {
+      width: 28px; height: 28px; border-radius: 50%;
+      cursor: pointer; border: 2px solid transparent;
+      transition: transform .2s, border-color .2s;
+    }
+    .color-swatch:hover { transform: scale(1.2); }
+    .color-swatch.active { border-color: white; transform: scale(1.15); }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); transition: transform .3s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .form-grid, .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.3); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  </style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ── MODAL ── -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalBox">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modalTitle">Add Item</div>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<!-- ── SIDEBAR ── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-logo">
+    <div class="sb-logo-text">Henry<span>.</span></div>
+    <div class="sb-logo-sub">// Admin Control Hub</div>
+  </div>
+
+  <nav class="sb-nav">
+    <div class="sb-section-label">Overview</div>
+    <button class="sb-item active" onclick="showSection('dashboard')">
+      <span class="sb-item-icon">▦</span> Dashboard
+    </button>
+
+    <div class="sb-section-label">Content</div>
+    <button class="sb-item" onclick="showSection('projects')">
+      <span class="sb-item-icon">◈</span> Projects
+    </button>
+    <button class="sb-item" onclick="showSection('skills')">
+      <span class="sb-item-icon">◉</span> Skills
+    </button>
+    <button class="sb-item" onclick="showSection('testimonials')">
+      <span class="sb-item-icon">✦</span> Testimonials
+    </button>
+    <button class="sb-item" onclick="showSection('media')">
+      <span class="sb-item-icon">◫</span> Media
+    </button>
+
+    <div class="sb-section-label">Engagement</div>
+    <button class="sb-item" onclick="showSection('messages')">
+      <span class="sb-item-icon">◻</span> Messages
+      <span class="sb-badge" id="badge-msg">7</span>
+    </button>
+
+    <div class="sb-section-label">System</div>
+    <button class="sb-item" onclick="showSection('settings')">
+      <span class="sb-item-icon">⚙</span> Settings
+    </button>
+  </nav>
+
+  <div class="sb-bottom">
+    <div class="sb-user">
+      <div class="sb-avatar">H</div>
+      <div>
+        <div class="sb-user-name">Henry</div>
+        <div class="sb-user-role">// Administrator</div>
+      </div>
+    </div>
+    <button class="sb-logout" onclick="logout()">
+      ⏻ &nbsp; Logout
+    </button>
+  </div>
+</aside>
+
+<!-- ── MAIN ── -->
+<main class="main">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">Dashboard</div>
+    <div class="topbar-right">
+      <div class="topbar-status">
+        <div class="status-dot"></div>
+        System Online
+      </div>
+      <div class="topbar-time" id="clock">00:00:00</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ DASHBOARD ══ -->
+  <div class="section active" id="sec-dashboard">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// Overview</div>
+        <div class="sec-title">Dashboard</div>
+      </div>
+    </div>
+
+    <div class="cards-grid" style="grid-template-columns: repeat(4,1fr);">
+      <div class="stat-card">
+        <span class="stat-icon">◈</span>
+        <div class="stat-num" id="d-proj">12</div>
+        <div class="stat-label">Total Projects</div>
+        <div class="stat-delta">↑ 2 this month</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">◉</span>
+        <div class="stat-num" id="d-skill">24</div>
+        <div class="stat-label">Skills Listed</div>
+        <div class="stat-delta">↑ 3 added</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">◻</span>
+        <div class="stat-num" id="d-media">38</div>
+        <div class="stat-label">Media Files</div>
+        <div class="stat-delta">↑ 5 uploaded</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">✦</span>
+        <div class="stat-num" id="d-msg">7</div>
+        <div class="stat-label">New Messages</div>
+        <div class="stat-delta" style="color:var(--accent2);">● Unread</div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="showSection('projects'); openModal('project')">
+        <span>◈</span> Add Project
+      </button>
+      <button class="quick-btn" onclick="showSection('media')">
+        <span>◫</span> Upload Media
+      </button>
+      <button class="quick-btn" onclick="showSection('messages')">
+        <span>◻</span> View Messages
+      </button>
+      <button class="quick-btn" onclick="showSection('skills'); openModal('skill')">
+        <span>◉</span> Add Skill
+      </button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+      <div class="card">
+        <div class="card-title">Recent Activity</div>
+        <div class="activity-feed">
+          <div class="activity-item">
+            <div class="activity-dot" style="background:var(--accent);box-shadow:0 0 6px var(--accent)"></div>
+            <div><div class="activity-text">New project <strong>CyberSec Tool</strong> published</div><div class="activity-time">2 hours ago</div></div>
+          </div>
+          <div class="activity-item">
+            <div class="activity-dot" style="background:var(--success)"></div>
+            <div><div class="activity-text">Contact message from <strong>recruiter@techco.com</strong></div><div class="activity-time">5 hours ago</div></div>
+          </div>
+          <div class="activity-item">
+            <div class="activity-dot" style="background:var(--warning)"></div>
+            <div><div class="activity-text">Skill <strong>Penetration Testing</strong> updated</div><div class="activity-time">Yesterday</div></div>
+          </div>
+          <div class="activity-item">
+            <div class="activity-dot" style="background:var(--accent3)"></div>
+            <div><div class="activity-text">Media batch upload: 5 images</div><div class="activity-time">2 days ago</div></div>
+          </div>
+          <div class="activity-item">
+            <div class="activity-dot" style="background:var(--accent2)"></div>
+            <div><div class="activity-text">Testimonial from <strong>Jane Doe</strong> approved</div><div class="activity-time">3 days ago</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top Skills</div>
+        <div style="display:flex;flex-direction:column;gap:1.1rem;">
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;">
+              <span style="font-size:.8rem;">Python</span>
+              <span style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--accent);">92%</span>
+            </div>
+            <div class="skill-bar-wrap"><div class="skill-bar" style="width:92%"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;">
+              <span style="font-size:.8rem;">Cybersecurity</span>
+              <span style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--accent);">88%</span>
+            </div>
+            <div class="skill-bar-wrap"><div class="skill-bar" style="width:88%"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;">
+              <span style="font-size:.8rem;">JavaScript</span>
+              <span style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--accent);">79%</span>
+            </div>
+            <div class="skill-bar-wrap"><div class="skill-bar" style="width:79%"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;">
+              <span style="font-size:.8rem;">Linux / Bash</span>
+              <span style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--accent);">85%</span>
+            </div>
+            <div class="skill-bar-wrap"><div class="skill-bar" style="width:85%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ PROJECTS ══ -->
+  <div class="section" id="sec-projects">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// Content</div>
+        <div class="sec-title">Projects</div>
+      </div>
+      <div style="display:flex;gap:.8rem;align-items:center;">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input class="search-input" placeholder="Search projects..." oninput="filterProjects(this.value)">
+        </div>
+        <button class="btn btn-primary" onclick="openModal('project')">+ Add Project</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="projects-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Tools</th>
+            <th>Featured</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="projects-body">
+          <tr>
+            <td style="font-family:'Martian Mono',monospace;font-size:.65rem;color:var(--muted);">01</td>
+            <td><strong>CyberSec Dashboard</strong></td>
+            <td><span class="badge badge-cyan">Security</span></td>
+            <td style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--muted);">Python, React</td>
+            <td><span class="badge badge-green">Yes</span></td>
+            <td><span class="badge badge-green">Live</span></td>
+            <td>
+              <div style="display:flex;gap:.4rem;">
+                <button class="btn btn-ghost btn-sm" onclick="editProject(0)">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteItem('project',0)">Del</button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="font-family:'Martian Mono',monospace;font-size:.65rem;color:var(--muted);">02</td>
+            <td><strong>Portfolio v2</strong></td>
+            <td><span class="badge badge-cyan">Web Dev</span></td>
+            <td style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--muted);">HTML, CSS, JS</td>
+            <td><span class="badge badge-green">Yes</span></td>
+            <td><span class="badge badge-green">Live</span></td>
+            <td>
+              <div style="display:flex;gap:.4rem;">
+                <button class="btn btn-ghost btn-sm">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteItem('project',1)">Del</button>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="font-family:'Martian Mono',monospace;font-size:.65rem;color:var(--muted);">03</td>
+            <td><strong>Network Scanner</strong></td>
+            <td><span class="badge badge-red">Security</span></td>
+            <td style="font-family:'Martian Mono',monospace;font-size:.6rem;color:var(--muted);">Python, Scapy</td>
+            <td><span class="badge badge-yellow">No</span></td>
+            <td><span class="badge badge-yellow">Draft</span></td>
+            <td>
+              <div style="display:flex;gap:.4rem;">
+                <button class="btn btn-ghost btn-sm">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteItem('project',2)">Del</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SKILLS ══ -->
+  <div class="section" id="sec-skills">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// Content</div>
+        <div class="sec-title">Skills</div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal('skill')">+ Add Skill</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;" id="skills-grid">
+      <!-- Skills rendered by JS -->
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ TESTIMONIALS ══ -->
+  <div class="section" id="sec-testimonials">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// Content</div>
+        <div class="sec-title">Testimonials</div>
+      </div>
+      <button class="btn btn-primary" onclick="openModal('testimonial')">+ Add Testimonial</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.2rem;" id="testimonials-grid">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ MEDIA ══ -->
+  <div class="section" id="sec-media">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// Content</div>
+        <div class="sec-title">Media Library</div>
+      </div>
+      <button class="btn btn-primary" onclick="triggerUpload()">↑ Upload Files</button>
+    </div>
+    <input type="file" id="file-input" multiple style="display:none" onchange="handleFileUpload(this.files)">
+
+    <!-- Filter tabs -->
+    <div style="display:flex;gap:.6rem;margin-bottom:1.5rem;border-bottom:1px solid var(--border);padding-bottom:1rem;">
+      <button class="btn btn-primary btn-sm" onclick="filterMedia('all')">All</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterMedia('image')">Images</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterMedia('video')">Videos</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterMedia('doc')">Docs / PDFs</button>
+    </div>
+
+    <!-- Drop zone -->
+    <div class="dropzone" id="dropzone" onclick="triggerUpload()"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="event.preventDefault();this.classList.remove('drag');handleFileUpload(event.dataTransfer.files)">
+      <div class="dropzone-icon">◫</div>
+      <p class="dropzone-text"><strong>Click to upload</strong> or drag & drop files here</p>
+      <p class="dropzone-text" style="font-size:.72rem;margin-top:.4rem;">Images, Videos, PDFs · Max 50MB each</p>
+    </div>
+
+    <div class="file-grid" id="media-grid" style="margin-top:1.5rem;">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ MESSAGES ══ -->
+  <div class="section" id="sec-messages">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// Engagement</div>
+        <div class="sec-title">Contact Messages</div>
+      </div>
+      <div style="display:flex;gap:.8rem;">
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">↓ Export CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="markAllRead()">Mark All Read</button>
+      </div>
+    </div>
+
+    <div id="messages-list">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════ SETTINGS ══ -->
+  <div class="section" id="sec-settings">
+    <div class="sec-header">
+      <div>
+        <div class="sec-label">// System</div>
+        <div class="sec-title">Settings</div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">Save Changes</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+      <div class="card">
+        <div class="card-title">Personal Info</div>
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input class="form-input" value="Henry" id="set-name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role / Title</label>
+            <input class="form-input" value="CS Student & Developer" id="set-role">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input class="form-input" type="email" value="henry@example.com" id="set-email">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bio</label>
+            <textarea class="form-textarea" id="set-bio">Passionate CS student specializing in cybersecurity and full-stack development.</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:1.5rem;">
+          <div class="card-title">Social Links</div>
+          <div style="display:flex;flex-direction:column;gap:.8rem;">
+            <div class="form-group">
+              <label class="form-label">GitHub</label>
+              <input class="form-input" placeholder="https://github.com/..." id="set-github">
+            </div>
+            <div class="form-group">
+              <label class="form-label">LinkedIn</label>
+              <input class="form-input" placeholder="https://linkedin.com/in/..." id="set-linkedin">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Twitter / X</label>
+              <input class="form-input" placeholder="https://x.com/..." id="set-twitter">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">System Preferences</div>
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="setting-item">
+              <div class="setting-info">
+                <div class="setting-name">Email Notifications</div>
+                <div class="setting-desc">Get notified on new messages</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-item">
+              <div class="setting-info">
+                <div class="setting-name">2FA Authentication</div>
+                <div class="setting-desc">Extra login security</div>
+              </div>
+              <div class="toggle" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="setting-item">
+              <div class="setting-info">
+                <div class="setting-name">Public Portfolio</div>
+                <div class="setting-desc">Portfolio visible to public</div>
+              </div>
+              <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1.5rem;">
+          <div class="card-title">Change Password</div>
+          <div style="display:flex;flex-direction:column;gap:.8rem;">
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
+              <input class="form-input" type="password" placeholder="••••••••">
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password</label>
+              <input class="form-input" type="password" placeholder="••••••••">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirm New Password</label>
+              <input class="form-input" type="password" placeholder="••••••••">
+            </div>
+            <button class="btn btn-primary" style="width:100%;margin-top:.2rem;" onclick="showToast('Password updated successfully','success')">Update Password</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── Cursor ──
+const cur = document.getElementById('cursor');
+const ring = document.getElementById('cursorRing');
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove', e => { cx=e.clientX; cy=e.clientY; cur.style.left=cx+'px'; cur.style.top=cy+'px'; });
+(function tr(){ rx+=(cx-rx)*.1; ry+=(cy-ry)*.1; ring.style.left=rx+'px'; ring.style.top=ry+'px'; requestAnimationFrame(tr); })();
+document.querySelectorAll('button,input,select,textarea,.toggle,.sb-item').forEach(el => {
+  el.addEventListener('mouseenter', () => { cur.style.width='4px'; cur.style.height='4px'; ring.style.width='50px'; ring.style.height='50px'; });
+  el.addEventListener('mouseleave', () => { cur.style.width='8px'; cur.style.height='8px'; ring.style.width='34px'; ring.style.height='34px'; });
+});
+
+// ── Clock ──
+(function clock() {
+  const el = document.getElementById('clock');
+  function tick() { const n=new Date(); el.textContent=[n.getHours(),n.getMinutes(),n.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':'); }
+  tick(); setInterval(tick, 1000);
+})();
+
+// ── Nav ──
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');
+  document.querySelectorAll('.sb-item').forEach(b => {
+    if(b.textContent.trim().toLowerCase().startsWith(id.substring(0,4))) b.classList.add('active');
+  });
+  const titles = { dashboard:'Dashboard', projects:'Projects', skills:'Skills', testimonials:'Testimonials', media:'Media Library', messages:'Messages', settings:'Settings' };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+}
+
+// ── Toasts ──
+function showToast(msg, type='info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(20px)'; t.style.transition='all .3s'; setTimeout(()=>t.remove(), 300); }, 3000);
+}
+
+// ── Modal ──
+function openModal(type) {
+  const overlay = document.getElementById('modalOverlay');
+  const title   = document.getElementById('modalTitle');
+  const body    = document.getElementById('modalBody');
+  const actions = document.getElementById('modalActions');
+
+  overlay.classList.add('open');
+
+  if(type === 'project') {
+    title.textContent = 'Add New Project';
+    body.innerHTML = `
+      <div class="form-grid">
+        <div class="form-group full"><label class="form-label">Project Title</label><input class="form-input" id="m-title" placeholder="My Awesome Project"></div>
+        <div class="form-group full"><label class="form-label">Description</label><textarea class="form-textarea" id="m-desc" placeholder="Describe your project..."></textarea></div>
+        <div class="form-group"><label class="form-label">Category</label><select class="form-select" id="m-cat"><option>Security</option><option>Web Dev</option><option>Data Science</option><option>Mobile</option><option>Other</option></select></div>
+        <div class="form-group"><label class="form-label">Tools / Tech</label><input class="form-input" id="m-tools" placeholder="Python, React, Node..."></div>
+        <div class="form-group"><label class="form-label">GitHub Link</label><input class="form-input" id="m-github" placeholder="https://github.com/..."></div>
+        <div class="form-group"><label class="form-label">Live Demo URL</label><input class="form-input" id="m-demo" placeholder="https://..."></div>
+        <div class="form-group">
+          <label class="form-label">Featured</label>
+          <div class="toggle-wrap"><div class="toggle" id="m-featured" onclick="this.classList.toggle('on')"></div><span class="toggle-label">Show on portfolio hero</span></div>
+        </div>
+      </div>`;
+    actions.innerHTML = `
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProject()">Save Project</button>`;
+  }
+
+  else if(type === 'skill') {
+    title.textContent = 'Add New Skill';
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:1rem;">
+        <div class="form-group"><label class="form-label">Skill Name</label><input class="form-input" id="m-sname" placeholder="e.g. Python"></div>
+        <div class="form-group"><label class="form-label">Category</label><select class="form-select" id="m-scat"><option>Programming</option><option>Security</option><option>Design</option><option>DevOps</option><option>Database</option><option>Other</option></select></div>
+        <div class="form-group">
+          <label class="form-label">Proficiency: <span id="m-slevel-disp" style="color:var(--accent)">75%</span></label>
+          <input type="range" id="m-slevel" min="10" max="100" value="75" style="width:100%;accent-color:var(--accent)" oninput="document.getElementById('m-slevel-disp').textContent=this.value+'%'">
+        </div>
+      </div>`;
+    actions.innerHTML = `
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSkill()">Save Skill</button>`;
+  }
+
+  else if(type === 'testimonial') {
+    title.textContent = 'Add Testimonial';
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:1rem;">
+        <div class="form-group"><label class="form-label">Client Name</label><input class="form-input" id="m-tname" placeholder="John Doe"></div>
+        <div class="form-group"><label class="form-label">Position / Company</label><input class="form-input" id="m-tpos" placeholder="CTO at TechCorp"></div>
+        <div class="form-group"><label class="form-label">Testimonial</label><textarea class="form-textarea" id="m-ttext" placeholder="Their testimonial..."></textarea></div>
+      </div>`;
+    actions.innerHTML = `
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTestimonial()">Save Testimonial</button>`;
+  }
+
+  else if(type === 'delete') {
+    title.textContent = 'Confirm Delete';
+    body.innerHTML = `<p style="color:var(--muted)">This action cannot be undone. Are you sure you want to delete this item?</p>`;
+    actions.innerHTML = `
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" onclick="closeModal();showToast('Item deleted','error')">Delete</button>`;
+  }
+}
+
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+document.getElementById('modalOverlay').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+
+// ── Data Storage ──
+let db = {
+  projects: [
+    { id:1, title:'CyberSec Dashboard', cat:'Security', tools:'Python, React', github:'', demo:'', featured:true, status:'Live' },
+    { id:2, title:'Portfolio v2', cat:'Web Dev', tools:'HTML, CSS, JS', github:'', demo:'', featured:true, status:'Live' },
+    { id:3, title:'Network Scanner', cat:'Security', tools:'Python, Scapy', github:'', demo:'', featured:false, status:'Draft' },
+  ],
+  skills: [
+    { name:'Python', cat:'Programming', level:92 },
+    { name:'Cybersecurity', cat:'Security', level:88 },
+    { name:'JavaScript', cat:'Programming', level:79 },
+    { name:'Linux / Bash', cat:'DevOps', level:85 },
+    { name:'React', cat:'Programming', level:73 },
+    { name:'SQL', cat:'Database', level:70 },
+    { name:'Network Analysis', cat:'Security', level:82 },
+    { name:'Figma', cat:'Design', level:65 },
+  ],
+  testimonials: [
+    { name:'Jane Doe', pos:'CTO at TechCorp', text:'Henry delivered exceptional work. Highly technical and detail-oriented.' },
+    { name:'Mark Williams', pos:'Lead Dev at StartupXY', text:'One of the most talented CS students I have mentored. Great future ahead.' },
+  ],
+  messages: [
+    { from:'recruiter@techco.com', subject:'Job Opportunity', preview:'We have an exciting internship role...', time:'2h ago', read:false },
+    { from:'john.doe@gmail.com', subject:'Portfolio Question', preview:'Loved your portfolio! How did you build...', time:'5h ago', read:false },
+    { from:'prof.smith@uni.edu', subject:'Project Feedback', preview:'Your CyberSec project was very impressive...', time:'1d ago', read:true },
+    { from:'client@company.com', subject:'Freelance Project', preview:'We need a security audit for our webapp...', time:'2d ago', read:false },
+    { from:'mentor@dev.io', subject:'Code Review', preview:'I have reviewed your GitHub repo and here...', time:'3d ago', read:true },
+  ],
+  media: [
+    { name:'hero-bg.jpg', type:'image', size:'2.4 MB', icon:'🖼️' },
+    { name:'demo-video.mp4', type:'video', size:'18 MB', icon:'🎬' },
+    { name:'resume-henry.pdf', type:'doc', size:'245 KB', icon:'📄' },
+    { name:'project-screenshot.png', type:'image', size:'1.1 MB', icon:'🖼️' },
+    { name:'tutorial-1.mp4', type:'video', size:'32 MB', icon:'🎬' },
+    { name:'certificate.pdf', type:'doc', size:'180 KB', icon:'📄' },
+  ]
+};
+
+// ── Render Skills ──
+function renderSkills() {
+  const grid = document.getElementById('skills-grid');
+  grid.innerHTML = db.skills.map((s,i) => `
+    <div class="card" style="margin-bottom:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem;">
+        <div>
+          <div style="font-weight:600;font-size:.88rem;">${s.name}</div>
+          <div style="font-family:'Martian Mono',monospace;font-size:.52rem;color:var(--muted);margin-top:.2rem;">${s.cat}</div>
+        </div>
+        <div style="display:flex;gap:.4rem;">
+          <button class="btn btn-ghost btn-sm" onclick="editSkill(${i})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteSkillItem(${i})">✕</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;">
+        <span style="font-size:.75rem;color:var(--muted);">Proficiency</span>
+        <span style="font-family:'Martian Mono',monospace;font-size:.62rem;color:var(--accent);">${s.level}%</span>
+      </div>
+      <div class="skill-bar-wrap"><div class="skill-bar" style="width:${s.level}%"></div></div>
+    </div>`).join('');
+}
+
+// ── Render Testimonials ──
+function renderTestimonials() {
+  const grid = document.getElementById('testimonials-grid');
+  grid.innerHTML = db.testimonials.map((t,i) => `
+    <div class="card" style="margin-bottom:0;position:relative;">
+      <div style="font-size:2rem;color:rgba(0,212,255,0.3);margin-bottom:.6rem;line-height:1;">"</div>
+      <p style="font-size:.85rem;color:var(--muted);line-height:1.7;margin-bottom:1rem;">${t.text}</p>
+      <div style="display:flex;align-items:center;gap:.8rem;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:.8rem;">
+          <div class="sb-avatar" style="width:36px;height:36px;font-size:.75rem;">${t.name[0]}</div>
+          <div><div style="font-size:.82rem;font-weight:600;">${t.name}</div><div style="font-size:.7rem;color:var(--muted);">${t.pos}</div></div>
+        </div>
+        <div style="display:flex;gap:.4rem;">
+          <button class="btn btn-danger btn-sm" onclick="deleteTestimonial(${i})">✕</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Render Messages ──
+function renderMessages() {
+  const list = document.getElementById('messages-list');
+  list.innerHTML = db.messages.map((m,i) => `
+    <div class="msg-card ${m.read?'':'unread'}" id="msg-${i}">
+      <div class="msg-avatar">${m.from[0].toUpperCase()}</div>
+      <div style="flex:1;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="msg-sender">${m.from}</div>
+          <div class="msg-time">${m.time}</div>
+        </div>
+        <div style="font-size:.82rem;font-weight:600;margin-top:.2rem;">${m.subject}</div>
+        <div class="msg-preview">${m.preview}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.4rem;margin-left:1rem;">
+        <button class="btn btn-ghost btn-sm" onclick="markRead(${i})">Read</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMsg(${i})">Del</button>
+      </div>
+    </div>`).join('');
+  document.getElementById('badge-msg').textContent = db.messages.filter(m=>!m.read).length;
+  document.getElementById('d-msg').textContent = db.messages.filter(m=>!m.read).length;
+}
+
+// ── Render Media ──
+function renderMedia(filter='all') {
+  const grid = document.getElementById('media-grid');
+  const items = filter==='all' ? db.media : db.media.filter(m=>m.type===filter);
+  grid.innerHTML = items.map((f,i) => `
+    <div class="file-card">
+      <div class="file-actions">
+        <button class="btn btn-danger btn-sm" onclick="deleteMedia(${i})" style="padding:.2rem .4rem;">✕</button>
+      </div>
+      <span class="file-icon">${f.icon}</span>
+      <div class="file-name">${f.name}</div>
+      <div class="file-size">${f.size}</div>
+    </div>`).join('');
+}
+
+// ── Actions ──
+function saveProject() {
+  const title = document.getElementById('m-title').value.trim();
+  if(!title) { showToast('Title is required','error'); return; }
+  db.projects.push({ id: db.projects.length+1, title, cat: document.getElementById('m-cat').value, tools: document.getElementById('m-tools').value, github: document.getElementById('m-github').value, demo: document.getElementById('m-demo').value, featured: document.getElementById('m-featured').classList.contains('on'), status:'Draft' });
+  closeModal();
+  showToast('Project added successfully','success');
+  document.getElementById('d-proj').textContent = db.projects.length;
+}
+
+function saveSkill() {
+  const name = document.getElementById('m-sname').value.trim();
+  if(!name) { showToast('Skill name required','error'); return; }
+  db.skills.push({ name, cat: document.getElementById('m-scat').value, level: parseInt(document.getElementById('m-slevel').value) });
+  renderSkills();
+  closeModal();
+  showToast('Skill added','success');
+  document.getElementById('d-skill').textContent = db.skills.length;
+}
+
+function saveTestimonial() {
+  const name = document.getElementById('m-tname').value.trim();
+  if(!name) { showToast('Name required','error'); return; }
+  db.testimonials.push({ name, pos: document.getElementById('m-tpos').value, text: document.getElementById('m-ttext').value });
+  renderTestimonials();
+  closeModal();
+  showToast('Testimonial added','success');
+}
+
+function editSkill(i) {
+  const s = db.skills[i];
+  openModal('skill');
+  setTimeout(() => {
+    document.getElementById('m-sname').value = s.name;
+    document.getElementById('m-scat').value = s.cat;
+    document.getElementById('m-slevel').value = s.level;
+    document.getElementById('m-slevel-disp').textContent = s.level+'%';
+    const oldSave = document.querySelector('#modalActions .btn-primary');
+    oldSave.textContent = 'Update Skill';
+    oldSave.onclick = () => {
+      db.skills[i] = { name: document.getElementById('m-sname').value, cat: document.getElementById('m-scat').value, level: parseInt(document.getElementById('m-slevel').value) };
+      renderSkills(); closeModal(); showToast('Skill updated','success');
+    };
+  }, 50);
+}
+
+function deleteSkillItem(i) { db.skills.splice(i,1); renderSkills(); showToast('Skill deleted','error'); }
+function deleteTestimonial(i) { db.testimonials.splice(i,1); renderTestimonials(); showToast('Testimonial removed','error'); }
+function deleteItem(type, i) { openModal('delete'); }
+function editProject(i) { openModal('project'); }
+
+function markRead(i) {
+  db.messages[i].read = true;
+  document.getElementById('msg-'+i).classList.remove('unread');
+  document.getElementById('badge-msg').textContent = db.messages.filter(m=>!m.read).length;
+  document.getElementById('d-msg').textContent = db.messages.filter(m=>!m.read).length;
+  showToast('Marked as read','success');
+}
+
+function markAllRead() { db.messages.forEach(m=>m.read=true); renderMessages(); showToast('All messages marked read','success'); }
+
+function deleteMsg(i) {
+  db.messages.splice(i,1); renderMessages();
+  showToast('Message deleted','error');
+}
+
+function filterProjects(q) {
+  const rows = document.querySelectorAll('#projects-body tr');
+  rows.forEach(r => { r.style.display = r.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none'; });
+}
+
+function filterMedia(type) { renderMedia(type); }
+
+function triggerUpload() { document.getElementById('file-input').click(); }
+
+function handleFileUpload(files) {
+  const types = { 'image/': { type:'image', icon:'🖼️' }, 'video/': { type:'video', icon:'🎬' }, 'application/pdf': { type:'doc', icon:'📄' } };
+  Array.from(files).forEach(f => {
+    let meta = { type:'doc', icon:'📄' };
+    for(const [k,v] of Object.entries(types)) { if(f.type.startsWith(k)) { meta=v; break; } }
+    const size = f.size > 1048576 ? (f.size/1048576).toFixed(1)+' MB' : (f.size/1024).toFixed(0)+' KB';
+    db.media.unshift({ name:f.name, type:meta.type, size, icon:meta.icon });
+  });
+  renderMedia();
+  showToast(`${files.length} file(s) uploaded`,'success');
+  document.getElementById('d-media').textContent = db.media.length;
+}
+
+function deleteMedia(i) { db.media.splice(i,1); renderMedia(); showToast('File deleted','error'); }
+
+function saveSettings() { showToast('Settings saved successfully','success'); }
+
+function exportCSV() {
+  const rows = [['From','Subject','Time','Read'], ...db.messages.map(m=>[m.from,m.subject,m.time,m.read])];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='messages.csv'; a.click();
+  showToast('CSV exported','success');
+}
+
+function logout() {
+  if(confirm('Logout from admin panel?')) window.location.href='login.html';
+}
+
+// ── Init ──
+renderSkills();
+renderTestimonials();
+renderMessages();
+renderMedia();
+</script>
+</body>
+</html>

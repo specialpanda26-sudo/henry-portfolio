@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Support Henry — Buy Me a Coffee</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Martian+Mono:wght@300;400&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #040811;
+      --surface: #0b1020;
+      --border: rgba(0,212,255,0.15);
+      --accent: #00d4ff;
+      --accent2: #ff4d6d;
+      --accent-glow: rgba(0,212,255,0.25);
+      --text: #e2e8f8;
+      --muted: #6b7fa3;
+      --paypal: #0070ba;
+      --paypal-gold: #ffc439;
+      --display: 'Syne', sans-serif;
+      --mono: 'Martian Mono', monospace;
+      --body: 'Outfit', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      min-height: 100vh;
+      cursor: none;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.035; pointer-events: none; z-index: 9997;
+    }
+
+    #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+    .cursor {
+      position: fixed; width: 10px; height: 10px;
+      background: var(--accent); border-radius: 50%;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%);
+      transition: width .2s, height .2s;
+      mix-blend-mode: difference;
+    }
+    .cursor-ring {
+      position: fixed; width: 38px; height: 38px;
+      border: 1.5px solid var(--accent); border-radius: 50%;
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%,-50%); opacity: .55;
+      transition: width .2s, height .2s;
+    }
+
+    /* Nav */
+    nav {
+      position: fixed; top: 0; width: 100%; z-index: 100;
+      padding: 1.2rem 5rem;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(4,8,17,.85);
+      backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-family: var(--display); font-size: 1.3rem; font-weight: 800;
+      color: var(--text); text-decoration: none; letter-spacing: -.03em;
+    }
+    .nav-logo span { color: var(--accent); }
+    .nav-back {
+      font-family: var(--mono); font-size: .65rem;
+      color: var(--muted); text-decoration: none;
+      letter-spacing: .12em; text-transform: uppercase;
+      transition: color .2s;
+    }
+    .nav-back:hover { color: var(--accent); }
+
+    /* Main content */
+    .main {
+      position: relative; z-index: 10;
+      padding: 8rem 5rem 5rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* Hero */
+    .hero-label {
+      font-family: var(--mono); font-size: .68rem;
+      color: var(--accent); letter-spacing: .22em; text-transform: uppercase;
+      margin-bottom: 1.2rem;
+      opacity: 0; animation: fadeUp .6s .1s forwards;
+    }
+
+    .hero-title {
+      font-family: var(--display);
+      font-size: clamp(3rem, 8vw, 6rem);
+      font-weight: 800; line-height: .9;
+      letter-spacing: -.04em; margin-bottom: 1.5rem;
+      opacity: 0; animation: fadeUp .7s .25s forwards;
+    }
+    .hero-title .ghost {
+      color: transparent;
+      -webkit-text-stroke: 1.5px rgba(226,232,248,.2);
+    }
+
+    .hero-sub {
+      font-size: 1rem; color: var(--muted);
+      font-weight: 300; line-height: 1.8;
+      max-width: 520px; margin-bottom: 3.5rem;
+      opacity: 0; animation: fadeUp .7s .4s forwards;
+    }
+
+    /* Donation cards */
+    .tiers-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.2rem;
+      margin-bottom: 2rem;
+      opacity: 0; animation: fadeUp .7s .55s forwards;
+    }
+
+    .tier-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      position: relative; overflow: hidden;
+      cursor: pointer;
+      transition: border-color .3s, transform .35s cubic-bezier(.16,1,.3,1);
+    }
+
+    .tier-card::before {
+      content: ''; position: absolute;
+      inset: -1px;
+      background: linear-gradient(135deg, var(--accent), transparent 60%);
+      opacity: 0; transition: opacity .3s; z-index: 0;
+      pointer-events: none;
+    }
+
+    .tier-card.featured { border-color: rgba(0,212,255,.4); }
+    .tier-card.featured::after {
+      content: 'POPULAR';
+      position: absolute; top: 1rem; right: 1rem;
+      font-family: var(--mono); font-size: .5rem;
+      color: var(--bg); background: var(--accent);
+      padding: .2rem .5rem; letter-spacing: .12em;
+    }
+
+    .tier-card:hover {
+      transform: translateY(-8px);
+      border-color: rgba(0,212,255,.5);
+    }
+    .tier-card:hover::before { opacity: .12; }
+
+    .tier-card > * { position: relative; z-index: 1; }
+
+    .tier-icon { font-size: 2rem; margin-bottom: 1rem; display: block; }
+
+    .tier-amount {
+      font-family: var(--display);
+      font-size: 2.8rem; font-weight: 800;
+      letter-spacing: -.04em; line-height: 1;
+      color: var(--accent); margin-bottom: .3rem;
+    }
+
+    .tier-name {
+      font-family: var(--mono); font-size: .65rem;
+      color: var(--muted); letter-spacing: .12em;
+      text-transform: uppercase; margin-bottom: 1rem;
+    }
+
+    .tier-desc {
+      font-size: .85rem; color: var(--muted);
+      line-height: 1.6; font-weight: 300;
+    }
+
+    .tier-perks {
+      margin-top: 1.2rem;
+      display: flex; flex-direction: column; gap: .4rem;
+    }
+
+    .perk {
+      font-family: var(--mono); font-size: .6rem;
+      color: var(--text); letter-spacing: .05em;
+      display: flex; align-items: center; gap: .5rem;
+    }
+
+    .perk::before { content: '✓'; color: var(--accent); flex-shrink: 0; }
+
+    /* Custom amount */
+    .custom-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      opacity: 0; animation: fadeUp .7s .65s forwards;
+    }
+
+    .custom-label {
+      font-family: var(--mono); font-size: .65rem;
+      color: var(--muted); letter-spacing: .12em;
+      text-transform: uppercase; margin-bottom: 1rem;
+    }
+
+    .custom-input-row {
+      display: flex; gap: 1rem; align-items: center;
+    }
+
+    .custom-input-wrap {
+      position: relative; flex: 1;
+    }
+
+    .dollar-sign {
+      position: absolute; left: 1rem; top: 50%;
+      transform: translateY(-50%);
+      font-family: var(--display); font-size: 1.1rem;
+      color: var(--accent); font-weight: 700;
+    }
+
+    .custom-input {
+      width: 100%;
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      padding: .9rem 1rem .9rem 2.2rem;
+      color: var(--text);
+      font-family: var(--display); font-size: 1.4rem;
+      font-weight: 700; outline: none;
+      transition: border-color .2s;
+    }
+
+    .custom-input:focus { border-color: rgba(0,212,255,.55); }
+    .custom-input::placeholder { color: var(--muted); opacity: .5; }
+
+    /* PayPal button */
+    .paypal-btn {
+      display: flex;
+      align-items: center; justify-content: center;
+      gap: .8rem;
+      width: 100%;
+      padding: 1rem 2rem;
+      background: var(--paypal-gold);
+      border: none; cursor: pointer;
+      font-family: var(--display); font-size: 1rem;
+      font-weight: 700; letter-spacing: .03em;
+      color: #003087;
+      clip-path: polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+      transition: opacity .2s, transform .2s;
+    }
+    .paypal-btn:hover { opacity: .88; transform: translateY(-3px); }
+
+    .paypal-logo {
+      display: flex; align-items: center; gap: .2rem;
+    }
+
+    .pp-p1 { color: #003087; font-weight: 800; font-style: italic; font-size: 1.1rem; font-family: serif; }
+    .pp-p2 { color: #009cde; font-weight: 800; font-style: italic; font-size: 1.1rem; font-family: serif; }
+
+    /* Selected tier highlight */
+    .tier-card.selected {
+      border-color: var(--accent);
+      transform: translateY(-6px);
+    }
+    .tier-card.selected::before { opacity: .15; }
+
+    /* Donate section bottom */
+    .donate-section {
+      opacity: 0; animation: fadeUp .7s .75s forwards;
+    }
+
+    .donate-note {
+      display: flex; align-items: center; justify-content: center;
+      gap: .6rem;
+      margin-top: 1rem;
+      font-family: var(--mono); font-size: .6rem;
+      color: var(--muted); letter-spacing: .08em;
+      text-align: center;
+    }
+
+    .donate-note::before { content: '🔒'; }
+
+    /* Selected amount display */
+    .amount-display {
+      font-family: var(--mono); font-size: .7rem;
+      color: var(--accent); letter-spacing: .1em;
+      text-align: center; margin-bottom: 1rem;
+      min-height: 1.2rem;
+    }
+
+    /* Thank you message */
+    .thankyou {
+      display: none;
+      text-align: center;
+      padding: 3rem;
+      background: var(--surface);
+      border: 1px solid rgba(0,212,255,.3);
+    }
+    .thankyou-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .thankyou-title {
+      font-family: var(--display); font-size: 2rem;
+      font-weight: 800; color: var(--accent);
+      margin-bottom: .5rem;
+    }
+    .thankyou-sub { color: var(--muted); font-size: .9rem; }
+
+    /* Stats bar */
+    .stats-row {
+      display: flex; gap: 0;
+      border: 1px solid var(--border);
+      margin-bottom: 3.5rem;
+      opacity: 0; animation: fadeUp .7s .48s forwards;
+    }
+    .stat-box {
+      flex: 1; padding: 1.5rem;
+      border-right: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat-box:last-child { border-right: none; }
+    .stat-n {
+      font-family: var(--display); font-size: 1.8rem;
+      font-weight: 800; color: var(--accent); line-height: 1;
+    }
+    .stat-l {
+      font-family: var(--mono); font-size: .55rem;
+      color: var(--muted); letter-spacing: .1em;
+      text-transform: uppercase; margin-top: .3rem;
+    }
+
+    /* Footer */
+    footer {
+      position: relative; z-index: 10;
+      padding: 1.8rem 5rem;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    footer p {
+      font-family: var(--mono); font-size: .62rem;
+      color: var(--muted); letter-spacing: .07em;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 700px) {
+      .tiers-grid { grid-template-columns: 1fr; }
+      nav, .main, footer { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .stats-row { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<canvas id="bg-canvas"></canvas>
+
+<!-- Nav -->
+<nav>
+  <a href="henry-portfolio-2.html" class="nav-logo">henry<span>.</span></a>
+  <a href="henry-portfolio-2.html" class="nav-back">← Back to Portfolio</a>
+</nav>
+
+<div class="main">
+
+  <!-- Hero -->
+  <p class="hero-label">// Support My Work</p>
+  <h1 class="hero-title">Buy Me a<br><span class="ghost">Coffee</span></h1>
+  <p class="hero-sub">
+    If my projects, code, or content have helped you, consider fuelling the late-night sessions. Every contribution goes directly towards better tools, learning resources, and more open-source work.
+  </p>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-n">3+</div>
+      <div class="stat-l">Projects Built</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-n">∞</div>
+      <div class="stat-l">Late Nights</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-n">100%</div>
+      <div class="stat-l">Open Source</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-n">☕</div>
+      <div class="stat-l">Fuel Required</div>
+    </div>
+  </div>
+
+  <!-- Tier Cards -->
+  <div class="tiers-grid" id="tiers-grid">
+    <div class="tier-card" onclick="selectTier(this, 5)" data-amount="5">
+      <span class="tier-icon">☕</span>
+      <div class="tier-amount">$5</div>
+      <div class="tier-name">Coffee</div>
+      <p class="tier-desc">One strong cup to keep the code flowing. The perfect starter support.</p>
+      <div class="tier-perks">
+        <div class="perk">Warm fuzzy feeling</div>
+        <div class="perk">My sincere thanks</div>
+      </div>
+    </div>
+
+    <div class="tier-card featured" onclick="selectTier(this, 15)" data-amount="15">
+      <span class="tier-icon">🚀</span>
+      <div class="tier-amount">$15</div>
+      <div class="tier-name">Rocket Fuel</div>
+      <p class="tier-desc">Covers a full dev session — energy drinks, snacks, the works. Most popular!</p>
+      <div class="tier-perks">
+        <div class="perk">Shoutout on socials</div>
+        <div class="perk">My eternal gratitude</div>
+        <div class="perk">Priority feedback</div>
+      </div>
+    </div>
+
+    <div class="tier-card" onclick="selectTier(this, 30)" data-amount="30">
+      <span class="tier-icon">⚡</span>
+      <div class="tier-amount">$30</div>
+      <div class="tier-name">Power Pack</div>
+      <p class="tier-desc">A serious contribution that funds tools, courses, and bigger projects.</p>
+      <div class="tier-perks">
+        <div class="perk">Everything in Rocket</div>
+        <div class="perk">Name in project README</div>
+        <div class="perk">Direct Telegram chat</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Amount -->
+  <div class="custom-wrap">
+    <p class="custom-label">// Or enter a custom amount</p>
+    <div class="custom-input-row">
+      <div class="custom-input-wrap">
+        <span class="dollar-sign">$</span>
+        <input class="custom-input" type="number" id="custom-amount" placeholder="0.00" min="1" step="1" oninput="onCustomAmount(this.value)">
+      </div>
+    </div>
+  </div>
+
+  <!-- Donate section -->
+  <div class="donate-section">
+    <div class="amount-display" id="amount-display">Select a tier or enter a custom amount above</div>
+
+    <!-- PayPal Smart Button renders here -->
+    <div id="paypal-button-container"></div>
+
+    <!-- Fallback direct button (shown if SDK fails) -->
+    <button class="paypal-btn" id="fallback-btn" onclick="donateFallback()" style="display:none;">
+      <div class="paypal-logo">
+        <span class="pp-p1">Pay</span><span class="pp-p2">Pal</span>
+      </div>
+      Donate Now
+    </button>
+
+    <div class="donate-note">Secured by PayPal · 256-bit SSL encryption · No account required</div>
+  </div>
+
+  <!-- Thank you message -->
+  <div class="thankyou" id="thankyou">
+    <div class="thankyou-icon">🎉</div>
+    <div class="thankyou-title">Thank You!</div>
+    <p class="thankyou-sub">Your support means the world. More cool stuff coming soon!</p>
+  </div>
+
+</div>
+
+<footer>
+  <p>© 2025 Henry. Built with passion & caffeine.</p>
+  <p>Powered by PayPal</p>
+</footer>
+
+<!-- PayPal JS SDK — using YOUR live Client ID from screenshot -->
+<script src="https://www.paypal.com/sdk/js?client-id=AXN1qMu11wv_fXOYQPpz_PnGgPVRsp2kVM7XDkrLijNCjBoEUIlvGPOJbj3OHUs41r-OJoSJL3J8bBtQ&currency=USD&intent=capture" 
+  onerror="document.getElementById('fallback-btn').style.display='flex';">
+</script>
+
+<script>
+// ── State ──
+let selectedAmount = 0;
+
+function selectTier(card, amount) {
+  document.querySelectorAll('.tier-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  selectedAmount = amount;
+  document.getElementById('custom-amount').value = '';
+  updateAmountDisplay(amount);
+  renderPayPal(amount);
+}
+
+function onCustomAmount(val) {
+  document.querySelectorAll('.tier-card').forEach(c => c.classList.remove('selected'));
+  const amount = parseFloat(val);
+  if(amount > 0) {
+    selectedAmount = amount;
+    updateAmountDisplay(amount);
+    renderPayPal(amount);
+  } else {
+    updateAmountDisplay(0);
+  }
+}
+
+function updateAmountDisplay(amount) {
+  const el = document.getElementById('amount-display');
+  if(amount > 0) {
+    el.textContent = `✓ Selected: $${parseFloat(amount).toFixed(2)} USD`;
+  } else {
+    el.textContent = 'Select a tier or enter a custom amount above';
+  }
+}
+
+// ── PayPal Smart Buttons ──
+let ppRendered = false;
+let ppButtons = null;
+
+function renderPayPal(amount) {
+  const container = document.getElementById('paypal-button-container');
+  container.innerHTML = '';
+  ppRendered = false;
+
+  if(typeof paypal === 'undefined') {
+    document.getElementById('fallback-btn').style.display = 'flex';
+    return;
+  }
+
+  ppButtons = paypal.Buttons({
+    style: {
+      layout: 'horizontal',
+      color:  'gold',
+      shape:  'rect',
+      label:  'donate',
+      tagline: false,
+      height: 50
+    },
+    createOrder: function(data, actions) {
+      return actions.order.create({
+        purchase_units: [{
+          description: 'Support Henry — Portfolio Donation',
+          amount: {
+            value: parseFloat(amount).toFixed(2),
+            currency_code: 'USD'
+          }
+        }]
+      });
+    },
+    onApprove: function(data, actions) {
+      return actions.order.capture().then(function(details) {
+        document.querySelector('.tiers-grid').style.display = 'none';
+        document.querySelector('.custom-wrap').style.display = 'none';
+        document.querySelector('.donate-section').style.display = 'none';
+        document.getElementById('thankyou').style.display = 'block';
+        console.log('Donation captured:', details);
+      });
+    },
+    onError: function(err) {
+      console.error('PayPal error:', err);
+      document.getElementById('fallback-btn').style.display = 'flex';
+    }
+  });
+
+  ppButtons.render('#paypal-button-container').then(() => {
+    ppRendered = true;
+  }).catch(() => {
+    document.getElementById('fallback-btn').style.display = 'flex';
+  });
+}
+
+function donateFallback() {
+  if(selectedAmount <= 0) { alert('Please select a donation amount first.'); return; }
+  // Fallback: direct PayPal.me link
+  const url = `https://www.paypal.com/paypalme/henryochieng?amount=${selectedAmount}`;
+  window.open(url, '_blank');
+}
+
+// ── Cursor ──
+const cursor = document.getElementById('cursor');
+const ring   = document.getElementById('cursorRing');
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove', e => { cx=e.clientX; cy=e.clientY; cursor.style.left=cx+'px'; cursor.style.top=cy+'px'; });
+(function trackRing(){ rx+=(cx-rx)*.11; ry+=(cy-ry)*.11; ring.style.left=rx+'px'; ring.style.top=ry+'px'; requestAnimationFrame(trackRing); })();
+document.querySelectorAll('a,button,.tier-card').forEach(el => {
+  el.addEventListener('mouseenter', () => { cursor.style.width='5px'; cursor.style.height='5px'; ring.style.width='60px'; ring.style.height='60px'; });
+  el.addEventListener('mouseleave', () => { cursor.style.width='10px'; cursor.style.height='10px'; ring.style.width='38px'; ring.style.height='38px'; });
+});
+
+// ── Background Three.js ──
+(function initBG() {
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 100);
+  camera.position.z = 18;
+
+  scene.add(new THREE.AmbientLight(0x0a0f1e, 3));
+  const c1 = new THREE.PointLight(0x00d4ff, 40, 30); c1.position.set(10,6,5); scene.add(c1);
+  const c2 = new THREE.PointLight(0xff4d6d, 22, 22); c2.position.set(-9,-5,3); scene.add(c2);
+  const c3 = new THREE.PointLight(0xffc439, 15, 20); c3.position.set(0,8,2); scene.add(c3);
+
+  const shapes = [];
+  const cols = [0x00d4ff, 0xff4d6d, 0x0055ff, 0x00ffaa, 0xffc439];
+  for(let i=0;i<12;i++) {
+    const type = Math.random() > .5;
+    const geo = type
+      ? new THREE.IcosahedronGeometry(Math.random()*.35+.12, 0)
+      : new THREE.TorusGeometry(Math.random()*.3+.2, .05, 8, 30);
+    const mat = new THREE.MeshStandardMaterial({
+      color: cols[i%cols.length], metalness: .9, roughness: .1,
+      emissive: cols[i%cols.length], emissiveIntensity: .2, wireframe: Math.random()>.6
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set((Math.random()-.5)*32,(Math.random()-.5)*20,(Math.random()-.5)*8-4);
+    m.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,0);
+    scene.add(m);
+    shapes.push({mesh:m,oy:m.position.y,sp:Math.random()*.4+.2,ph:Math.random()*Math.PI*2,rx:Math.random()*.007,ry:Math.random()*.01});
+  }
+
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(250*3);
+  for(let i=0;i<250;i++){pPos[i*3]=(Math.random()-.5)*40;pPos[i*3+1]=(Math.random()-.5)*25;pPos[i*3+2]=(Math.random()-.5)*12-3;}
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+  scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({color:0x00d4ff,size:.05,transparent:true,opacity:.35})));
+
+  let t=0,mx=0,my=0;
+  document.addEventListener('mousemove', e=>{mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2;});
+  (function loop(){
+    requestAnimationFrame(loop); t+=.006;
+    shapes.forEach(s=>{s.mesh.position.y=s.oy+Math.sin(t*s.sp+s.ph)*.35;s.mesh.rotation.x+=s.rx;s.mesh.rotation.y+=s.ry;});
+    camera.position.x+=(mx*2-camera.position.x)*.03;
+    camera.position.y+=(-my*1.5-camera.position.y)*.03;
+    camera.lookAt(0,0,0);
+    c1.intensity=38+Math.sin(t*1.1)*8;
+    renderer.render(scene,camera);
+  })();
+
+  window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+})();
+</script>
+</body>
+</html>
